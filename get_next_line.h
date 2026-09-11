@@ -6,7 +6,7 @@
 /*   By: vbertych <vbertych@student.42prague.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/03 14:36:16 by vbertych          #+#    #+#             */
-/*   Updated: 2026/09/11 15:50:03 by vbertych         ###   ########.fr       */
+/*   Updated: 2026/09/11 17:40:30 by vbertych         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -39,6 +39,7 @@ typedef struct s_file
 
 char	*get_next_line(int fd);
 int		write_line(t_line *line, t_file *file);
+int		read_line(t_line *line, t_file *file);
 int		grow_line(t_line *line, size_t extra);
 char	*trim_line(t_line *line);
 t_file	*new_file(int fd);

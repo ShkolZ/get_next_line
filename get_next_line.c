@@ -6,11 +6,11 @@
 /*   By: vbertych <vbertych@student.42prague.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/11 15:46:15 by vbertych          #+#    #+#             */
-/*   Updated: 2026/09/11 17:03:37 by vbertych         ###   ########.fr       */
+/*   Updated: 2026/09/11 17:35:25 by vbertych         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "libft.h"
+#include "get_next_line.h"
 
 char	*get_next_line(int fd)
 {
@@ -34,14 +34,13 @@ char	*get_next_line(int fd)
 		free(line.val);
 		return (NULL);
 	}
-	return (trim_line(&line))
+	return (trim_line(&line));
 }
 
 int	read_line(t_line *line, t_file *file)
 {
-	int	i;
-	int res;
-	int n;
+	int	res;
+	int	n;
 
 	res = 0;
 	while (res == 0)
@@ -56,7 +55,7 @@ int	read_line(t_line *line, t_file *file)
 			file->len = (size_t)n;
 			file->pos = 0;
 		}
-		res = write_line(line, file)
+		res = write_line(line, file);
 	}
 	return (res);
 }

@@ -6,15 +6,16 @@
 /*   By: vbertych <vbertych@student.42prague.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/11 15:54:32 by vbertych          #+#    #+#             */
-/*   Updated: 2026/09/11 17:26:31 by vbertych         ###   ########.fr       */
+/*   Updated: 2026/09/11 17:39:12 by vbertych         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "libft.h"
+#include "get_next_line.h"
 
 
 int	grow_line(t_line *line, size_t extra)
 {
+	size_t	new_cap;
 	char	*new_val;
 	size_t	i;
 
@@ -22,7 +23,7 @@ int	grow_line(t_line *line, size_t extra)
 		return (1);
 	new_cap = line->cap * 2;
 	if (new_cap < line->size + extra)
-		line->cap = line->cap + extra;
+		new_cap = line->cap + extra;
 	new_val = malloc(new_cap + 1);
 	if (new_val == NULL)
 		return (0);
@@ -62,6 +63,8 @@ int	write_line(t_line *line, t_file *file)
 		line->val[line->size + i] = file->buffer[file->pos + i];
 		i++;
 	}
+	line->size += n;
+	file->pos += n;
 	return (found);
 }
 
