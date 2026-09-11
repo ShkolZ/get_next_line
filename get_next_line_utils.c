@@ -6,12 +6,11 @@
 /*   By: vbertych <vbertych@student.42prague.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/11 15:54:32 by vbertych          #+#    #+#             */
-/*   Updated: 2026/09/11 17:39:12 by vbertych         ###   ########.fr       */
+/*   Updated: 2026/09/11 18:03:24 by vbertych         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "get_next_line.h"
-
 
 int	grow_line(t_line *line, size_t extra)
 {
