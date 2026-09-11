@@ -1,0 +1,180 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   get_next_line_utils.c                              :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: vbertych <vbertych@student.42prague.com    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/09/03 15:03:07 by vbertych          #+#    #+#             */
+/*   Updated: 2026/09/11 14:02:13 by vbertych         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+#include "get_next_line.h"
+
+/*
+** write_line - move one chunk from the file buffer into the line.
+**
+** We start with everything that is still unread in the buffer, that is
+** len - pos bytes.  The first loop walks forward until it meets a '\n' or
+** runs out of data.  If it stopped on a '\n' we cut the chunk right after
+** it: the bytes behind that '\n' belong to the NEXT line and have to stay
+** in the buffer for the next call.
+**
+** Two numbers then move forward by the same amount:
+**   line->size - the line grew by n bytes,
+**   file->pos  - those n bytes are now consumed.
+**
+** Note the copy loop stops at n, the same number we asked grow_line() to
+** make room for.  Copying up to the size of the read instead was what
+** wrote past the end of the malloc'd block.
+**
+** Return value: 1 if the chunk ended with '\n' (line done), 0 if not,
+** -1 if we ran out of memory.
+*/
+int	write_line(t_line *line, t_file *file)
+{
+	size_t	n;
+	size_t	i;
+	int		found;
+
+	n = file->len - file->pos;
+	found = 0;
+	i = 0;
+	while (i < n && file->buffer[file->pos + i] != '\n')
+		i++;
+	if (i < n)
+	{
+		n = i + 1;
+		found = 1;
+	}
+	if (!grow_line(line, n))
+		return (-1);
+	i = 0;
+	while (i < n)
+	{
+		line->val[line->size + i] = file->buffer[file->pos + i];
+		i++;
+	}
+	line->size += n;
+	file->pos += n;
+	return (found);
+}
+
+/*
+** grow_line - make sure the line can hold "extra" more bytes.
+**
+** If it already fits we do nothing at all, which is the whole point: with
+** a small BUFFER_SIZE a long line is appended to hundreds of times, and
+** the old code did a malloc + full copy on every single one of them.  That
+** is O(n * n) work and it is why the tester timed out on the big lines.
+**
+** When we do have to grow we double the capacity instead of asking for
+** exactly what is needed.  Doubling means the number of copies grows with
+** log(n) rather than n, so building a line stays linear overall.
+**
+** We always allocate cap + 1 bytes so there is guaranteed room for the
+** final '\0' without a second thought.
+*/
+int	grow_line(t_line *line, size_t extra)
+{
+	char	*bigger;
+	size_t	new_cap;
+	size_t	i;
+
+	if (line->size + extra <= line->cap)
+		return (1);
+	new_cap = line->cap * 2;
+	if (new_cap < line->size + extra)
+		new_cap = line->size + extra;
+	bigger = malloc(new_cap + 1);
+	if (bigger == NULL)
+		return (0);
+	i = 0;
+	while (i < line->size)
+	{
+		bigger[i] = line->val[i];
+		i++;
+	}
+	free(line->val);
+	line->val = bigger;
+	line->cap = new_cap;
+	return (1);
+}
+
+/*
+** trim_line - copy the line into a block of exactly the right size.
+**
+** Doubling can leave the buffer up to twice as large as the text in it.
+** That is fine while we are building, but the caller should get a block
+** that matches the line, so we make one last exact copy and free the
+** oversized one.
+**
+** This is also the single place where the terminating '\0' is written, so
+** the caller always receives a proper C string - printf, strlen and the
+** tester's strcmp all need it.
+*/
+char	*trim_line(t_line *line)
+{
+	char	*exact;
+	size_t	i;
+
+	exact = malloc(line->size + 1);
+	if (exact == NULL)
+	{
+		free(line->val);
+		return (NULL);
+	}
+	i = 0;
+	while (i < line->size)
+	{
+		exact[i] = line->val[i];
+		i++;
+	}
+	exact[line->size] = '\0';
+	free(line->val);
+	return (exact);
+}
+
+/*
+** new_file - create the state we keep for one fd.
+**
+** pos and len both start at 0, which means "the buffer is empty", so the
+** very first call goes straight to read().  If the second malloc fails we
+** free the first one before giving up, otherwise it would be lost.
+*/
+t_file	*new_file(int fd)
+{
+	t_file	*file;
+
+	file = malloc(sizeof(t_file));
+	if (file == NULL)
+		return (NULL);
+	file->buffer = malloc(BUFFER_SIZE);
+	if (file->buffer == NULL)
+	{
+		free(file);
+		return (NULL);
+	}
+	file->fd = fd;
+	file->pos = 0;
+	file->len = 0;
+	return (file);
+}
+
+/*
+** free_file - release the state of one fd and forget it.
+**
+** We take the address of the slot inside the files[] array so we can set
+** it back to NULL here.  Leaving a dangling pointer there would mean the
+** next call on that fd (or on a recycled fd number after a close) would
+** reuse freed memory.
+*/
+void	free_file(t_file **slot)
+{
+	if (slot == NULL || *slot == NULL)
+		return ;
+	free((*slot)->buffer);
+	free(*slot);
+	*slot = NULL;
+}

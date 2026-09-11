@@ -1,0 +1,98 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   get_next_line.c                                    :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: vbertych <vbertych@student.42prague.com    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/09/03 14:36:16 by vbertych          #+#    #+#             */
+/*   Updated: 2026/09/11 14:02:13 by vbertych         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+#include "get_next_line.h"
+
+/*
+** read_line - collect bytes until we have a whole line.
+**
+** The buffer inside "file" is kept between calls, so when we arrive here
+** it may still hold leftovers from the previous call.  That is why we only
+** call read() when the buffer is really empty, which is exactly pos == len.
+**
+** After a successful read we set len to how many bytes we got and reset
+** pos to 0.  From then on write_line() walks pos forward.  Because every
+** loop bound comes from len, we can never touch a byte read() did not
+** write - that was the bug behind valgrind's "uninitialised value".
+**
+** Return value:
+**    1 -> we found a '\n', the line is complete.
+**    0 -> read() returned 0, we are at end of file.  Whatever we collected
+**         so far is the last line of the file (a line without a '\n').
+**   -1 -> read() failed, or malloc() failed while growing the line.
+*/
+static int	read_line(t_line *line, t_file *file)
+{
+	ssize_t	n;
+	int		res;
+
+	res = 0;
+	while (res == 0)
+	{
+		if (file->pos == file->len)
+		{
+			n = read(file->fd, file->buffer, BUFFER_SIZE);
+			if (n < 0)
+				return (-1);
+			if (n == 0)
+				return (0);
+			file->len = (size_t)n;
+			file->pos = 0;
+		}
+		res = write_line(line, file);
+	}
+	return (res);
+}
+
+/*
+** get_next_line - hand back the next line of fd, '\n' included.
+**
+** Step by step:
+**   1. Refuse an fd we cannot store in the files[] array (a negative fd,
+**      or one past the end).  The old code indexed files[-1], which reads
+**      and writes memory outside the array.
+**   2. Look up the state we saved for this fd, or create it on first use.
+**   3. Start an empty line and let read_line() fill it.
+**   4. If the read failed, or if we reached end of file with nothing
+**      collected, free everything and return NULL.  Freeing the t_file and
+**      clearing files[fd] is what makes the function leak-free and lets a
+**      recycled fd start from a clean state.
+**   5. Otherwise return the line, shrunk to its exact size.
+**
+** Note "line.size == 0" is the real end-of-file test.  The old version
+** returned a freshly malloc'd empty string here, which is not NULL, so
+** the usual "while ((line = get_next_line(fd)))" loop never stopped.
+*/
+char	*get_next_line(int fd)
+{
+	static t_file	*files[FD_MAX];
+	t_line			line;
+	int				res;
+
+	if (fd < 0 || fd >= FD_MAX)
+		return (NULL);
+	if (files[fd] == NULL)
+		files[fd] = new_file(fd);
+	if (files[fd] == NULL)
+		return (NULL);
+	line.val = NULL;
+	line.size = 0;
+	line.cap = 0;
+	res = read_line(&line, files[fd]);
+	if (res < 0 || line.size == 0)
+	{
+		free(line.val);
+		free_file(&files[fd]);
+		return (NULL);
+	}
+	return (trim_line(&line));
+}
